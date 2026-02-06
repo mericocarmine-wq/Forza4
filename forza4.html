@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Forza 4</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState } = React;
+
+        const Forza4 = () => {
+          const ROWS = 6;
+          const COLS = 7;
+          const EMPTY = null;
+          const RED = 'red';
+          const YELLOW = 'yellow';
+
+          const [board, setBoard] = useState(Array(ROWS).fill(null).map(() => Array(COLS).fill(EMPTY)));
+          const [currentPlayer, setCurrentPlayer] = useState(RED);
+          const [winner, setWinner] = useState(null);
+          const [winningCells, setWinningCells] = useState([]);
+          const [hoveredCol, setHoveredCol] = useState(null);
+
+          const checkWinner = (board, row, col, player) => {
+            const directions = [
+              [[0, 1], [0, -1]], // horizontal
+              [[1, 0], [-1, 0]], // vertical
+              [[1, 1], [-1, -1]], // diagonal \
+              [[1, -1], [-1, 1]]  // diagonal /
+            ];
+
+            for (let dir of directions) {
+              let count = 1;
+              let cells = [[row, col]];
+              
+              for (let [dr, dc] of dir) {
+                let r = row + dr;
+                let c = col + dc;
+                while (r >= 0 && r < ROWS && c >= 0 && c < COLS && board[r][c] === player) {
+                  count++;
+                  cells.push([r, c]);
+                  r += dr;
+                  c += dc;
+                }
+              }
+              
+              if (count >= 4) {
+                return cells;
+              }
+            }
+            return null;
+          };
+
+          const dropPiece = (col) => {
+            if (winner) return;
+
+            for (let row = ROWS - 1; row >= 0; row--) {
+              if (board[row][col] === EMPTY) {
+                const newBoard = board.map(r => [...r]);
+                newBoard[row][col] = currentPlayer;
+                setBoard(newBoard);
+
+                const winCells = checkWinner(newBoard, row, col, currentPlayer);
+                if (winCells) {
+                  setWinner(currentPlayer);
+                  setWinningCells(winCells);
+                } else {
+                  setCurrentPlayer(currentPlayer === RED ? YELLOW : RED);
+                }
+                return;
+              }
+            }
+          };
+
+          const resetGame = () => {
+            setBoard(Array(ROWS).fill(null).map(() => Array(COLS).fill(EMPTY)));
+            setCurrentPlayer(RED);
+            setWinner(null);
+            setWinningCells([]);
+            setHoveredCol(null);
+          };
+
+          const isWinningCell = (row, col) => {
+            return winningCells.some(([r, c]) => r === row && c === col);
+          };
+
+          const canDropInCol = (col) => {
+            return board[0][col] === EMPTY;
+          };
+
+          const RotateCcw = () => (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+          );
+
+          return (
+            <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-blue-900 to-blue-700 p-4">
+              <div className="bg-white rounded-lg shadow-2xl p-8">
+                <h1 className="text-4xl font-bold text-center mb-6 text-blue-900">Forza 4</h1>
+                
+                <div className="mb-6 text-center">
+                  {winner ? (
+                    <div className="text-2xl font-bold">
+                      <span className={winner === RED ? 'text-red-600' : 'text-yellow-600'}>
+                        {winner === RED ? 'Rosso' : 'Giallo'} vince! 🎉
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="text-xl font-semibold">
+                      Turno: <span className={currentPlayer === RED ? 'text-red-600' : 'text-yellow-600'}>
+                        {currentPlayer === RED ? 'Rosso' : 'Giallo'}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-blue-600 p-4 rounded-lg inline-block shadow-xl">
+                  <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${COLS}, 1fr)` }}>
+                    {board.map((row, rowIndex) => (
+                      row.map((cell, colIndex) => (
+                        <div
+                          key={`${rowIndex}-${colIndex}`}
+                          onClick={() => dropPiece(colIndex)}
+                          onMouseEnter={() => setHoveredCol(colIndex)}
+                          onMouseLeave={() => setHoveredCol(null)}
+                          className={`w-16 h-16 bg-blue-800 rounded-full flex items-center justify-center ${
+                            !winner && canDropInCol(colIndex) ? 'cursor-pointer hover:bg-blue-700' : ''
+                          } transition-colors`}
+                        >
+                          <div
+                            className={`w-14 h-14 rounded-full transition-all duration-300 ${
+                              cell === RED
+                                ? 'bg-red-600 shadow-lg'
+                                : cell === YELLOW
+                                ? 'bg-yellow-400 shadow-lg'
+                                : hoveredCol === colIndex && !winner && canDropInCol(colIndex)
+                                ? currentPlayer === RED
+                                  ? 'bg-red-400 opacity-40'
+                                  : 'bg-yellow-300 opacity-40'
+                                : 'bg-blue-900'
+                            } ${
+                              isWinningCell(rowIndex, colIndex) ? 'ring-4 ring-white scale-110' : ''
+                            }`}
+                          />
+                        </div>
+                      ))
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-6 flex justify-center">
+                  <button
+                    onClick={resetGame}
+                    className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors shadow-lg"
+                  >
+                    <RotateCcw />
+                    Nuova Partita
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<Forza4 />);
+    </script>
+</body>
+</html>
